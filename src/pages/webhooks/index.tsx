@@ -1,6 +1,6 @@
 import { clsx } from "clsx";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   deleteWebhook,
   listDeliveries,
@@ -86,9 +86,25 @@ function WebhookRow({
     refetchInterval: open ? 5000 : false,
   });
 
+  // ping 後の読み直しは一覧が開いている間だけ。閉じたときとアンマウント時にタイマーを捨てる
+  const listOpenRef = useRef(false);
+  const pingRefetchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    if (!open) return;
+    listOpenRef.current = true;
+    return () => {
+      listOpenRef.current = false;
+      clearTimeout(pingRefetchTimer.current);
+    };
+  }, [open]);
+
   const ping = useMutation({
     mutationFn: () => pingWebhook(webhook.id),
-    onSuccess: () => setTimeout(() => void refetch(), 3000),
+    onSuccess: () => {
+      if (!listOpenRef.current) return;
+      clearTimeout(pingRefetchTimer.current);
+      pingRefetchTimer.current = setTimeout(() => void refetch(), 3000);
+    },
   });
 
   return (
