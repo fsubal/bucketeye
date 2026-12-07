@@ -8,6 +8,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { problemTypeUri } from "@/domains/Problem/model";
 import { WebhookForm } from "./WebhookForm";
 
 function renderForm() {
@@ -57,5 +58,34 @@ describe("WebhookForm", () => {
     expect(sent).toEqual([
       { url: "https://example.com/hook", events: ["object.status_changed"] },
     ]);
+  });
+
+  test("サーバーがエラーを返したら、親に知らせずにエラーを表示する", async () => {
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response(
+          JSON.stringify({
+            type: problemTypeUri("validationFailed"),
+            title: "Request body failed validation",
+            status: 422,
+            detail: "URL は https で始めてください",
+          }),
+          {
+            status: 422,
+            headers: { "Content-Type": "application/problem+json" },
+          },
+        ),
+    );
+    const { onCreated } = renderForm();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "URL" }), {
+      target: { value: "https://example.com/hook" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "登録" }));
+    expect(
+      await screen.findByText("URL は https で始めてください"),
+    ).toBeInTheDocument();
+    expect(onCreated).not.toHaveBeenCalled();
   });
 });

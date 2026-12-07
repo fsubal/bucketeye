@@ -64,4 +64,30 @@ describe("StatusForm", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(sent).toEqual([{ status: "approved" }]);
   });
+
+  test("サーバーがエラーを返したら、親に知らせずにエラーを表示する", async () => {
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response(
+          JSON.stringify({
+            type: "about:blank",
+            title: "Internal Server Error",
+            status: 500,
+            detail: "ステータスを保存できませんでした",
+          }),
+          {
+            status: 500,
+            headers: { "Content-Type": "application/problem+json" },
+          },
+        ),
+    );
+    const { onChange } = renderForm();
+
+    fireEvent.click(screen.getByRole("button", { name: "承認" }));
+    expect(
+      await screen.findByText("ステータスを保存できませんでした"),
+    ).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
